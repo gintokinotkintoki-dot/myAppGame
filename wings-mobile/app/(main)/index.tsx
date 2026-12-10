@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -10,9 +10,8 @@ import { useRouter } from 'expo-router';
 import { colors } from '../../src/theme/colors';
 import { useUserStore } from '../../src/store/useUserStore';
 import { useMissionStore } from '../../src/store/useMissionStore';
-import { ANIMAL_OPTIONS } from '../../src/data/animals';
 import { calculateCollectiveBadgeValue } from '../../src/utils/rewardCalculator';
-import { CharacterRig } from '../../src/components/character/CharacterRig';
+import { AnimalStage } from '../../src/components/character/AnimalStage';
 import { MissionChecklist } from '../../src/components/missions/MissionChecklist';
 import { MissionCompleteModal } from '../../src/components/missions/MissionCompleteModal';
 import { DailyMission } from '../../src/types/mission';
@@ -29,18 +28,9 @@ export default function HomeScreen({ onJumpToSkillTree }: HomeScreenProps) {
   const lastSummary = useMissionStore((s) => s.lastCompletionSummary);
   const clearSummary = useMissionStore((s) => s.clearCompletionSummary);
 
-  const [speechBubble, setSpeechBubble] = useState<string | null>(null);
-
   if (!profile) return null;
 
-  const animalMeta =
-    ANIMAL_OPTIONS.find((a) => a.species === profile.character.species) ??
-    ANIMAL_OPTIONS[0];
   const badgeValueTotal = calculateCollectiveBadgeValue(profile.earnedMedals);
-
-  const handleCharacterTap = () => {
-    setSpeechBubble(animalMeta.tapPhrase);
-  };
 
   const handleSelectMission = (mission: DailyMission) => {
     router.push(`/mission/${mission.id}`);
@@ -71,36 +61,14 @@ export default function HomeScreen({ onJumpToSkillTree }: HomeScreenProps) {
         </TouchableOpacity>
       </View>
 
-      {/* Main Stage: Left/Center = Talking Animal, Right = Daily Missions Checklist */}
+      {/* Main Stage: Talking Animal + Right-Side Daily Missions Checklist */}
       <View style={styles.stageRow}>
-        <View style={styles.characterColumn}>
-          <Text style={styles.greeting} numberOfLines={1}>
-            {profile.displayName}
-          </Text>
-
-          {speechBubble ? (
-            <View style={styles.bubble}>
-              <Text style={styles.bubbleText}>“{speechBubble}”</Text>
-            </View>
-          ) : (
-            <Text style={styles.hintText}>Tap {profile.character.nickname} to chat</Text>
-          )}
-
-          <CharacterRig
-            character={profile.character}
-            onTap={handleCharacterTap}
-          />
-
-          <TouchableOpacity
-            style={styles.restBtn}
-            onPress={logRestDay}
-            disabled={profile.streak.loggedRestToday}
-          >
-            <Text style={styles.restBtnText}>
-              {profile.streak.loggedRestToday ? 'REST LOGGED ✓' : 'LOG REST DAY'}
-            </Text>
-          </TouchableOpacity>
-        </View>
+        <AnimalStage
+          displayName={profile.displayName}
+          character={profile.character}
+          loggedRestToday={profile.streak.loggedRestToday}
+          onLogRestDay={logRestDay}
+        />
 
         <MissionChecklist
           missions={missions}
@@ -206,55 +174,6 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     gap: 10,
-  },
-  characterColumn: {
-    width: '48%',
-    backgroundColor: colors.bgElevated,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    padding: 10,
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  greeting: {
-    color: colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  bubble: {
-    backgroundColor: colors.bgCard,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.accentPink,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    marginTop: 4,
-  },
-  bubbleText: {
-    color: colors.textPrimary,
-    fontSize: 11,
-    fontStyle: 'italic',
-    textAlign: 'center',
-  },
-  hintText: {
-    color: colors.textMuted,
-    fontSize: 10,
-    marginTop: 4,
-  },
-  restBtn: {
-    width: '100%',
-    backgroundColor: colors.bgCard,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    paddingVertical: 8,
-    alignItems: 'center',
-  },
-  restBtnText: {
-    color: colors.textPrimary,
-    fontSize: 11,
-    fontWeight: '700',
   },
   wingsBar: {
     maxHeight: 42,

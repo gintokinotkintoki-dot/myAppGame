@@ -8,6 +8,7 @@ import {
 } from '../types/mission';
 import { INITIAL_DAILY_MISSIONS } from '../data/missionsSeed';
 import { getMedalForReps } from '../utils/rewardCalculator';
+import { progressService } from '../services/progressService';
 import { useUserStore } from './useUserStore';
 import { useSkillTreeStore } from './useSkillTreeStore';
 
@@ -16,11 +17,12 @@ interface MissionStore {
   completedSetHistory: RepSetRecord[];
   lastCompletionSummary: MissionCompletionSummary | null;
 
+  refreshMissionsFromServer: (userId: string) => Promise<void>;
   completeMissionRun: (params: {
     missionId: string;
     completedSetsInRun: number;
     repsPerCompletedSet: number;
-  }) => MissionCompletionSummary | null;
+  }) => Promise<MissionCompletionSummary | null>;
   clearCompletionSummary: () => void;
   resetDailyMissions: () => void;
 }
@@ -32,7 +34,16 @@ export const useMissionStore = create<MissionStore>()(
       completedSetHistory: [],
       lastCompletionSummary: null,
 
-      completeMissionRun: ({
+      refreshMissionsFromServer: async (userId: string) => {
+        try {
+          const remoteMissions = await progressService.fetchMissions(userId);
+          set({ missions: remoteMissions });
+        } catch {
+          // Keep local missions if offline
+        }
+      },
+
+      completeMissionRun: async ({
         missionId,
         completedSetsInRun,
         repsPerCompletedSet,
@@ -43,9 +54,7 @@ export const useMissionStore = create<MissionStore>()(
         }
 
         const totalRepsInRun = completedSetsInRun * repsPerCompletedSet;
-        // Rule: 1 coin per completed rep set
         const coinsEarned = completedSetsInRun;
-        // Rule: Gradual medal based on reps completed in the mission run
         const medalAwarded = getMedalForReps(totalRepsInRun);
 
         const nowIso = new Date().toISOString();
@@ -74,20 +83,18 @@ export const useMissionStore = create<MissionStore>()(
             : m
         );
 
-        // Update Skill Tree node progress & unlocks
         const treeStore = useSkillTreeStore.getState();
-        const { unlockedChildIds } = treeStore.addRepsToSkillNode(
+        const { unlockedChildIds } = await treeStore.addRepsToSkillNode(
           mission.linkedSkillNodeId,
           totalRepsInRun
         );
 
-        // Update User coins, medal, daily workout streak & character morph stage
         const userStore = useUserStore.getState();
         userStore.addCoinsAndMedal(coinsEarned, medalAwarded.id);
         userStore.logWorkoutDay();
         userStore.syncMorphWithTree(useSkillTreeStore.getState().nodes);
 
-        const summary: MissionCompletionSummary = {
+        let summary: MissionCompletionSummary = {
           missionId: mission.id,
           missionTitle: mission.title,
           completedSetsCount: completedSetsInRun,
@@ -97,6 +104,22 @@ export const useMissionStore = create<MissionStore>()(
           medalValueAdded: medalAwarded.pointValue,
           unlockedNextSkillNodeId: unlockedChildIds[0] ?? null,
         };
+
+        const userId = userStore.profile?.id;
+        if (userId) {
+          try {
+            const remote = await progressService.completeMission(userId, mission.id, {
+              completedSetsInRun,
+              repsPerCompletedSet,
+            });
+            summary = remote.summary;
+            userStore.setProfileFromServer(remote.user);
+            treeStore.setNodesFromServer(remote.skillTree);
+            userStore.syncMorphWithTree(remote.skillTree);
+          } catch {
+            // Local reward summary already applied
+          }
+        }
 
         set({
           missions: updatedMissions,

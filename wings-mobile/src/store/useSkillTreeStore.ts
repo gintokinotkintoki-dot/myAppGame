@@ -3,13 +3,17 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SkillNode } from '../types/skillTree';
 import { INITIAL_SKILL_TREE_NODES } from '../data/skillTreeSeed';
+import { progressService } from '../services/progressService';
+import { useUserStore } from './useUserStore';
 
 interface SkillTreeStore {
   nodes: SkillNode[];
+  setNodesFromServer: (nodes: SkillNode[]) => void;
+  refreshFromServer: (userId: string) => Promise<void>;
   addRepsToSkillNode: (
     nodeId: string,
     repsToAdd: number
-  ) => { unlockedChildIds: string[]; completedNow: boolean };
+  ) => Promise<{ unlockedChildIds: string[]; completedNow: boolean }>;
   resetSkillTree: () => void;
 }
 
@@ -18,7 +22,21 @@ export const useSkillTreeStore = create<SkillTreeStore>()(
     (set, get) => ({
       nodes: INITIAL_SKILL_TREE_NODES,
 
-      addRepsToSkillNode: (nodeId, repsToAdd) => {
+      setNodesFromServer: (nodes) => {
+        set({ nodes });
+      },
+
+      refreshFromServer: async (userId: string) => {
+        try {
+          const remoteNodes = await progressService.fetchSkillTree(userId);
+          set({ nodes: remoteNodes });
+          useUserStore.getState().syncMorphWithTree(remoteNodes);
+        } catch {
+          // Keep persisted local tree if offline
+        }
+      },
+
+      addRepsToSkillNode: async (nodeId, repsToAdd) => {
         const currentNodes = get().nodes;
         const targetNode = currentNodes.find((n) => n.id === nodeId);
         if (!targetNode || targetNode.status === 'locked') {
@@ -63,6 +81,22 @@ export const useSkillTreeStore = create<SkillTreeStore>()(
         }
 
         set({ nodes: updatedNodes });
+        useUserStore.getState().syncMorphWithTree(updatedNodes);
+
+        const userId = useUserStore.getState().profile?.id;
+        if (userId) {
+          try {
+            const remote = await progressService.addSkillReps(userId, nodeId, repsToAdd);
+            set({ nodes: remote.nodes });
+            useUserStore.getState().syncMorphWithTree(remote.nodes);
+            return {
+              unlockedChildIds: remote.unlockedChildIds,
+              completedNow: !wasCompleted && reachedOptimal,
+            };
+          } catch {
+            // Local update already applied
+          }
+        }
 
         return {
           unlockedChildIds,

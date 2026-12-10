@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,7 @@ import { colors } from '../../src/theme/colors';
 import { useUserStore } from '../../src/store/useUserStore';
 import { LEADERBOARD_MOCK_PLAYERS } from '../../src/data/leaderboardMock';
 import { calculateCollectiveBadgeValue } from '../../src/utils/rewardCalculator';
+import { progressService } from '../../src/services/progressService';
 import { LeaderboardPlayer } from '../../src/types/leaderboard';
 
 type SortMode = 'combined' | 'coins' | 'badges';
@@ -17,6 +18,24 @@ type SortMode = 'combined' | 'coins' | 'badges';
 export default function LeaderboardScreen() {
   const profile = useUserStore((s) => s.profile);
   const [sortMode, setSortMode] = useState<SortMode>('combined');
+  const [remoteEntries, setRemoteEntries] = useState<LeaderboardPlayer[] | null>(
+    null
+  );
+
+  useEffect(() => {
+    let active = true;
+    progressService
+      .fetchLeaderboard(sortMode)
+      .then((rows) => {
+        if (active) setRemoteEntries(rows);
+      })
+      .catch(() => {
+        if (active) setRemoteEntries(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [sortMode, profile?.coins, profile?.earnedMedals]);
 
   const entries = useMemo<LeaderboardPlayer[]>(() => {
     const collectiveBadgeValue = profile
@@ -36,11 +55,22 @@ export default function LeaderboardScreen() {
       totalScore: coins + collectiveBadgeValue,
     };
 
-    const merged = [...LEADERBOARD_MOCK_PLAYERS, currentUserEntry];
+    const baseList =
+      remoteEntries && remoteEntries.length > 0
+        ? remoteEntries.map((r) => ({
+            ...r,
+            isCurrentUser: r.userId === profile?.id,
+          }))
+        : [...LEADERBOARD_MOCK_PLAYERS, currentUserEntry];
+
+    const hasCurrentUser = baseList.some((item) => item.isCurrentUser);
+    const merged = hasCurrentUser ? baseList : [...baseList, currentUserEntry];
 
     merged.sort((a, b) => {
       if (sortMode === 'coins') return b.coins - a.coins;
-      if (sortMode === 'badges') return b.collectiveBadgeValue - a.collectiveBadgeValue;
+      if (sortMode === 'badges') {
+        return b.collectiveBadgeValue - a.collectiveBadgeValue;
+      }
       return b.totalScore - a.totalScore;
     });
 
@@ -48,7 +78,7 @@ export default function LeaderboardScreen() {
       ...item,
       rank: idx + 1,
     }));
-  }, [profile, sortMode]);
+  }, [profile, remoteEntries, sortMode]);
 
   return (
     <View style={styles.container}>
@@ -93,8 +123,7 @@ export default function LeaderboardScreen() {
 
             <View style={{ flex: 1 }}>
               <Text style={styles.nameText}>
-                {item.displayName}{' '}
-                {item.isCurrentUser ? '(YOU)' : ''}
+                {item.displayName} {item.isCurrentUser ? '(YOU)' : ''}
               </Text>
               <Text style={styles.subMeta}>
                 Animal: {item.species.toUpperCase()} • Badges: {item.badgeCount}
@@ -103,7 +132,9 @@ export default function LeaderboardScreen() {
 
             <View style={styles.metricsCol}>
               <Text style={styles.coinStat}>🪙 {item.coins}</Text>
-              <Text style={styles.badgeStat}>🏅 {item.collectiveBadgeValue} pts</Text>
+              <Text style={styles.badgeStat}>
+                🏅 {item.collectiveBadgeValue} pts
+              </Text>
             </View>
           </View>
         )}
