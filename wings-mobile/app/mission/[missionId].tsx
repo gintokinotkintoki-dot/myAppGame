@@ -10,6 +10,7 @@ import { colors } from '../../src/theme/colors';
 import { useMissionStore } from '../../src/store/useMissionStore';
 import { useUserStore } from '../../src/store/useUserStore';
 import { CharacterRig } from '../../src/components/character/CharacterRig';
+import { PoseCameraView } from '../../src/components/camera/PoseCameraView';
 import { getMedalForReps } from '../../src/utils/rewardCalculator';
 
 export default function MissionRunnerScreen() {
@@ -24,7 +25,7 @@ export default function MissionRunnerScreen() {
 
   const [currentSetReps, setCurrentSetReps] = useState<number>(0);
   const [completedSetsInRun, setCompletedSetsInRun] = useState<number>(0);
-  const [repPhase, setRepPhase] = useState<number>(0); // -1..1 for character movement
+  const [repPhase, setRepPhase] = useState<number>(0);
   const [mlCameraActive, setMlCameraActive] = useState<boolean>(false);
 
   const animTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -50,10 +51,6 @@ export default function MissionRunnerScreen() {
     );
   }
 
-  /**
-   * Animates character movement for one rep (-1 down -> +1 up -> 0 neutral)
-   * and increments rep count. Called by manual button OR front-camera ML counter.
-   */
   const handleDetectedRep = (count = 1) => {
     if (animTimerRef.current) clearTimeout(animTimerRef.current);
     setRepPhase(1);
@@ -110,7 +107,7 @@ export default function MissionRunnerScreen() {
           style={[styles.camToggle, mlCameraActive && styles.camToggleActive]}
         >
           <Text style={styles.camToggleText}>
-            {mlCameraActive ? '📷 FRONT CAM ML: ON' : '📷 FRONT CAM ML: STANDBY'}
+            {mlCameraActive ? '📷 FRONT CAM ML: ON' : '📷 FRONT CAM ML: OFF'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -120,18 +117,14 @@ export default function MissionRunnerScreen() {
         Target: {mission.targetRepsPerSet} reps / set • 1 completed set = 1 coin 🪙
       </Text>
 
-      {/* Camera / Character Sync Stage */}
+      {/* Front Camera + Character Sync Stage */}
       <View style={styles.stageBox}>
-        <View style={styles.camPlaceholder}>
-          <Text style={styles.camTag}>
-            {mlCameraActive
-              ? 'Pose Landmark Stream Ready (Milestone 3)'
-              : 'Front Camera Pose Detector Ready'}
-          </Text>
-          <Text style={styles.camHint}>
-            Character mirrors rep motion live as reps are detected
-          </Text>
-        </View>
+        <PoseCameraView
+          exerciseType={mission.exerciseType}
+          active={mlCameraActive}
+          onRepCounted={() => handleDetectedRep(1)}
+          onPhaseChange={(phase) => setRepPhase(phase)}
+        />
 
         <CharacterRig
           character={profile.character}
@@ -162,7 +155,7 @@ export default function MissionRunnerScreen() {
         </View>
       </View>
 
-      {/* Rep Controls (Manual/Test now + ML hook) */}
+      {/* Rep Controls */}
       <View style={styles.controls}>
         <TouchableOpacity
           style={styles.repBtn}
@@ -257,25 +250,7 @@ const styles = StyleSheet.create({
     padding: 12,
     marginTop: 14,
     justifyContent: 'space-between',
-  },
-  camPlaceholder: {
-    backgroundColor: colors.bgCard,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.accentPurple,
-    padding: 12,
-    alignItems: 'center',
-  },
-  camTag: {
-    color: colors.accentPink,
-    fontWeight: '800',
-    fontSize: 12,
-  },
-  camHint: {
-    color: colors.textSecondary,
-    fontSize: 11,
-    marginTop: 3,
+    gap: 10,
   },
   statsGrid: {
     flexDirection: 'row',
