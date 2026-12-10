@@ -1,0 +1,48 @@
+import { DailyMission } from '../types/mission';
+
+export const INITIAL_DAILY_MISSIONS: DailyMission[] = [
+  {
+    id: 'mission_pushups_1',
+    title: 'Push-Up Sets',
+    exerciseType: 'pushups',
+    targetRepsPerSet: 30,
+    targetSets: 3,
+    completedSets: 0,
+    totalRepsLoggedToday: 0,
+    linkedSkillNodeId: 'pushup_base',
+    isCompleted: false,
+  },
+  {
+    id: 'mission_squats_1',
+    title: 'Bodyweight Squats',
+    exerciseType: 'squats',
+    targetRepsPerSet: 25,
+    targetSets: 3,
+    completedSets: 0,
+    totalRepsLoggedToday: 0,
+    linkedSkillNodeId: 'squat_base',
+    isCompleted: false,
+  },
+  {
+    id: 'mission_dips_1',
+    title: 'Dip Conditioning',
+    exerciseType: 'dips',
+    targetRepsPerSet: 15,
+    targetSets: 3,
+    completedSets: 0,
+    totalRepsLoggedToday: 0,
+    linkedSkillNodeId: 'dip_base',
+    isCompleted: false,
+  },
+  {
+    id: 'mission_plank_1',
+    title: 'Core Brace Holds',
+    exerciseType: 'plank_hold',
+    targetRepsPerSet: 20,
+    targetSets: 2,
+    completedSets: 0,
+    totalRepsLoggedToday: 0,
+    linkedSkillNodeId: 'hollow_core_base',
+    isCompleted: false,
+  },
+];
